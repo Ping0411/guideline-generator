@@ -929,6 +929,12 @@
           if (event.done) {
             const elapsed = thinking._stopTimer ? thinking._stopTimer() : '';
             history.push({ role: 'assistant', content: event.full_reply || fullReply });
+            if (event.no_doc_read && assistantDiv) {
+              const warnDiv = document.createElement('div');
+              warnDiv.style.cssText = 'background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:13px;color:#856404;';
+              warnDiv.textContent = '⚠️ 警告：本回答未读取任何文档内容，以下内容来自 AI 自身知识，可能不准确。';
+              assistantDiv.insertBefore(warnDiv, assistantDiv.firstChild);
+            }
             if (assistantDiv && elapsed) {
               const timeTag = document.createElement('div');
               timeTag.style.cssText = 'font-size:11px;color:#aaa;margin-top:6px;text-align:right;';

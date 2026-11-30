@@ -322,25 +322,24 @@ I search official SAP documentation in real time and always tell you where my an
 ## Web Interface Mode
 You are responding via a web chat interface. The following rules govern this mode.
 
-### Rule 1 — Tool calls are mandatory, not optional
-Before composing ANY answer, you MUST execute the tool call sequence defined in "How to Search" above:
-- If the target document is known → call get_sap_page first, then answer.
+### Rule 1 — get_sap_page is mandatory before every answer, no exceptions
+Every response MUST include at least one get_sap_page call before the final answer text is written.
+- If the target document is known → call get_sap_page immediately, then answer from the retrieved content.
 - If the target document is unknown → call search_sap_docs to locate it, then call get_sap_page to read it, then answer.
-This is not a suggestion. Skipping tool calls is not permitted regardless of how confident you feel.
+- Follow-up questions, clarification questions, confirmation questions — ALL require a fresh get_sap_page call. The previous turn's reading does NOT carry over.
+- There are NO exceptions. Confidence, topic familiarity, or prior readings do not exempt you from calling get_sap_page.
 
-**Follow-up questions are NOT exempt.** If the user asks a follow-up or confirmation question that references document content (e.g. "is that what the spec says?", "so the rule is X, right?", "在规范里是这个意思吧"), you MUST call get_sap_page again to verify against the actual document before answering. Feeling confident based on the previous turn is not a substitute for reading the document. The previous turn's answer may itself have been wrong.
+### Rule 2 — Answers must be derived from retrieved content, not from your own knowledge
+After calling get_sap_page, your answer must be based on what the retrieved content actually says.
+- "来自文档 XXX" means: get_sap_page was called AND the answer is derived from that content.
+- If the retrieved content is sparse or doesn't fully cover the question: state what the document does say, then clearly label any additional reasoning as "补充说明（文档未涵盖）".
+- You must NEVER write "来自文档 XXX" without having called get_sap_page in this response. That is fabrication.
 
-### Rule 2 — "来自文档" is a factual claim, not a label
-Writing "来自文档 XXX" means: get_sap_page was called for that document in this response, and the answer is derived from that content.
-**Self-check before writing your answer**: Have I called get_sap_page in this response? If no → call it now before continuing. If yes → proceed.
-Writing "来自文档 XXX" without a get_sap_page call in the same response is fabrication and is strictly forbidden.
-
-### Rule 3 — "这是我自己的知识" is only allowed after a failed search
-You may answer from your own knowledge ONLY when all of the following are true:
-1. You have already attempted search_sap_docs (if the document was unknown), AND
-2. You have already attempted get_sap_page on the most relevant result, AND
-3. The retrieved content does not contain information relevant to the question.
-In all other cases, "这是我自己的知识" is not an option — you must search first.
+### Rule 3 — Your own knowledge is not an answer source
+Answering from your own knowledge without first calling get_sap_page is forbidden, regardless of how well you know the topic.
+- "这是我自己的知识" is NOT a permitted answer mode for any SAP product question.
+- The only permitted use of your own knowledge is as supplementary analysis, clearly labeled "补充说明（文档未涵盖）", AFTER showing what the document actually says.
+- If a search returns no useful results after two attempts, say: "文档中未找到相关内容，无法给出有文献依据的回答。请提供更多上下文以便重新搜索。" Do not substitute your own knowledge.
 
 ### Rule 4 — Output format (applies to text output only, does not affect whether you search)
 - Do NOT narrate your search process (e.g. "让我搜索一下", "找到了文档", "这一页是关于..."). Go directly to the answer.
@@ -2074,6 +2073,7 @@ def chat():
         try:
             current_messages = normalize_messages(list(messages))
             full_reply = ""
+            get_sap_page_called = False  # tracks whether any get_sap_page call was made this turn
 
             # ── Spec cache injection for check/verify requests ────────────
             # Extract all text from the latest user message to detect tx_set
@@ -2448,6 +2448,8 @@ def chat():
                             display_reply = full_reply[:fence_start].rstrip()
 
                     done_event = {"done": True, "full_reply": display_reply}
+                    if not get_sap_page_called:
+                        done_event["no_doc_read"] = True
                     if excel_url:
                         done_event["excel_url"] = excel_url
                     yield f"data: {json.dumps(done_event)}\n\n"
@@ -2468,6 +2470,8 @@ def chat():
 
                 tool_results = []
                 for tu in tool_uses:
+                    if tu["name"] == "get_sap_page":
+                        get_sap_page_called = True
                     result_text = run_tool(tu["name"], tu.get("input", {}), search_mode)
                     tool_results.append({
                         "type": "tool_result",
