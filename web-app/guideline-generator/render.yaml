@@ -3,7 +3,7 @@ services:
     name: guideline-generator
     runtime: node
     rootDir: .
-    buildCommand: npm install && npm run build
+    buildCommand: apt-get update && apt-get install -y poppler-utils && npm install && npm run build
     startCommand: node server.js
     envVars:
       - key: EDI_ENABLED

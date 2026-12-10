@@ -212,7 +212,7 @@ function parseHtml(filePath) {
 function parsePdf(filePath) {
   let text;
   try {
-    text = execSync(`/opt/homebrew/bin/pdftotext -layout "${filePath}" -`, { encoding: 'utf8' });
+    text = execSync(`pdftotext -layout "${filePath}" -`, { encoding: 'utf8' });
   } catch (err) {
     throw new Error(`pdftotext failed: ${err.message}`);
   }
